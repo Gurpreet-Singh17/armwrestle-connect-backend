@@ -60,47 +60,52 @@ async def websocket_match(websocket: WebSocket, user_id: int):
 
                 asyncio.create_task(match_timeout(user1, user2))
 
-        # Listen for messages
+        # 🔥 LISTEN LOOP WITH KEEP-ALIVE
         while True:
-            data = await websocket.receive_text()
+            try:
+                # wait max 25 sec for message
+                data = await asyncio.wait_for(websocket.receive_text(), timeout=25)
 
-            # ACCEPT
-            if data.lower() == "accept":
-                accepted[user_id] = True
-                partner = pending_matches.get(user_id)
+                # ACCEPT
+                if data.lower() == "accept":
+                    accepted[user_id] = True
+                    partner = pending_matches.get(user_id)
 
-                if partner and accepted.get(partner):
-                    # Match confirmed
-                    active_chats[user_id] = partner
-                    active_chats[partner] = user_id
+                    if partner and accepted.get(partner):
+                        active_chats[user_id] = partner
+                        active_chats[partner] = user_id
 
-                    await active_connections[user_id].send_text("Match confirmed 🎉")
-                    await active_connections[partner].send_text("Match confirmed 🎉")
+                        await active_connections[user_id].send_text("Match confirmed 🎉")
+                        await active_connections[partner].send_text("Match confirmed 🎉")
 
-            # REJECT
-            elif data.lower() == "reject":
-                partner = pending_matches.get(user_id)
+                # REJECT
+                elif data.lower() == "reject":
+                    partner = pending_matches.get(user_id)
 
-                await websocket.send_text("You rejected the match")
-                if partner in active_connections:
-                    await active_connections[partner].send_text("Match rejected")
+                    await websocket.send_text("You rejected the match")
+                    if partner in active_connections:
+                        await active_connections[partner].send_text("Match rejected")
 
-                redis_client.rpush(QUEUE_NAME, user_id)
-                redis_client.rpush(QUEUE_NAME, partner)
+                    redis_client.rpush(QUEUE_NAME, user_id)
+                    redis_client.rpush(QUEUE_NAME, partner)
 
-                pending_matches.pop(user_id, None)
-                pending_matches.pop(partner, None)
-                accepted.pop(user_id, None)
-                accepted.pop(partner, None)
+                    pending_matches.pop(user_id, None)
+                    pending_matches.pop(partner, None)
+                    accepted.pop(user_id, None)
+                    accepted.pop(partner, None)
 
-            # CHAT MESSAGE
-            else:
-                partner = active_chats.get(user_id)
+                # CHAT
+                else:
+                    partner = active_chats.get(user_id)
 
-                if partner and partner in active_connections:
-                    await active_connections[partner].send_text(
-                        f"User {user_id}: {data}"
-                    )
+                    if partner and partner in active_connections:
+                        await active_connections[partner].send_text(
+                            f"User {user_id}: {data}"
+                        )
+
+            except asyncio.TimeoutError:
+                # 🔥 KEEP CONNECTION ALIVE
+                await websocket.send_text("ping")
 
     except WebSocketDisconnect:
         active_connections.pop(user_id, None)
