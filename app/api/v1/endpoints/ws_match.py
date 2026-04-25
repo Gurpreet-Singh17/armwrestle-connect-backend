@@ -13,7 +13,7 @@ active_chats = {}         # user_id → partner_id
 
 
 async def match_timeout(user1, user2):
-    await asyncio.sleep(10)
+    await asyncio.sleep(30)
 
     if not accepted.get(user1) or not accepted.get(user2):
         ws1 = active_connections.get(user1)
