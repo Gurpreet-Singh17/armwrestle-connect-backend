@@ -5,10 +5,15 @@ from app.db.init_db import init_db
 
 app = FastAPI()
 
-# ✅ CORS FIX (VERY IMPORTANT)
+# ✅ PRODUCTION CORS FIX
+origins = [
+    "http://localhost:5173",  # local frontend
+    "https://armwrestle-frontend.vercel.app",  # deployed frontend
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # allow all origins for now
+    allow_origins=origins,   # ✅ specific origins
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
